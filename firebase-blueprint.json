@@ -1,0 +1,427 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna sistem yang terhubung ke akun Google Firebase Auth.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "kepala_pkbm", "guru", "wali_kelas"] },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "assignedClassIds": { "type": "array" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "active"]
+    },
+    "InstitutionSettings": {
+      "title": "InstitutionSettings",
+      "description": "Identitas resmi lembaga PKBM Muzakki Kotabaru dan konfigurasi aplikasi/raport.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 160 },
+        "npsn": { "type": "string", "maxLength": 20 },
+        "address": { "type": "string", "maxLength": 300 },
+        "postalCode": { "type": "string", "maxLength": 12 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 120 },
+        "principalName": { "type": "string", "maxLength": 120 },
+        "principalNip": { "type": "string", "maxLength": 40 },
+        "logoPath": { "type": "string", "maxLength": 240 },
+        "reportPlace": { "type": "string", "maxLength": 100 },
+        "reportIssueDate": { "type": "string", "maxLength": 30 },
+        "showExtracurricularOnReport": { "type": "boolean" },
+        "showPhaseOnReport": { "type": "boolean" },
+        "showSkkOnReport": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "displayName", "address", "phone", "principalName"]
+    },
+    "AcademicYear": {
+      "title": "AcademicYear",
+      "description": "Tahun pelajaran dan semester aktif/arsip.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "maxLength": 32 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "status": { "type": "string", "enum": ["aktif", "selesai", "arsip"] },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "endDate": { "type": "string", "maxLength": 20 }
+      },
+      "required": ["id", "label", "semester", "status"]
+    },
+    "Program": {
+      "title": "Program",
+      "description": "Program pendidikan kesetaraan Paket A, Paket B, dan Paket C.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "enum": ["PAKET_A", "PAKET_B", "PAKET_C"] },
+        "name": { "type": "string", "maxLength": 80 },
+        "equivalentLevel": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["id", "code", "name", "equivalentLevel"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Kelas pembelajaran per program paket kesetaraan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "programId": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 60 },
+        "gradeLevel": { "type": "number" },
+        "phase": { "type": "string", "maxLength": 20 },
+        "homeroomTeacherId": { "type": "string", "maxLength": 64 },
+        "academicYearId": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "programId", "name", "gradeLevel", "phase"]
+    },
+    "CurriculumSetting": {
+      "title": "CurriculumSetting",
+      "description": "Konfigurasi kurikulum, bobot penilaian, skala nilai, dan KKTP per paket.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "programId": { "type": "string", "maxLength": 64 },
+        "curriculumName": { "type": "string", "maxLength": 140 },
+        "regulationRef": { "type": "string", "maxLength": 240 },
+        "scaleMin": { "type": "number" },
+        "scaleMax": { "type": "number" },
+        "kktpThreshold": { "type": "number" },
+        "weights": { "type": "object" },
+        "predicates": { "type": "array" },
+        "useNumericScore": { "type": "boolean" },
+        "usePredicate": { "type": "boolean" }
+      },
+      "required": ["id", "programId", "curriculumName", "scaleMin", "scaleMax", "kktpThreshold"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Mata pelajaran yang dapat diatur per program dan kelas.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "programId": { "type": "string", "maxLength": 64 },
+        "classId": { "type": "string", "maxLength": 64 },
+        "code": { "type": "string", "maxLength": 24 },
+        "name": { "type": "string", "maxLength": 120 },
+        "group": { "type": "string", "enum": ["struktur_kurikulum", "muatan_lokal", "pemberdayaan", "keterampilan", "kokurikuler", "ekstrakurikuler"] },
+        "phase": { "type": "string", "maxLength": 20 },
+        "skk": { "type": "number" },
+        "teacherId": { "type": "string", "maxLength": 64 },
+        "displayOrder": { "type": "number" },
+        "learningOutcome": { "type": "string", "maxLength": 1000 },
+        "learningObjectives": { "type": "array" }
+      },
+      "required": ["id", "programId", "classId", "code", "name", "group", "displayOrder"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Data pendidik / tutor PKBM Muzakki Kotabaru.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nip": { "type": "string", "maxLength": 30 },
+        "nuptk": { "type": "string", "maxLength": 30 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "gender": { "type": "string", "enum": ["L", "P"] },
+        "birthPlace": { "type": "string", "maxLength": 80 },
+        "birthDate": { "type": "string", "maxLength": 20 },
+        "lastEducation": { "type": "string", "maxLength": 80 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] },
+        "isHomeroom": { "type": "boolean" }
+      },
+      "required": ["id", "fullName", "gender", "status"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Data induk peserta didik pendidikan kesetaraan Paket A, B, C.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nis": { "type": "string", "maxLength": 30 },
+        "nisn": { "type": "string", "maxLength": 20 },
+        "fullName": { "type": "string", "maxLength": 140 },
+        "gender": { "type": "string", "enum": ["L", "P"] },
+        "birthPlace": { "type": "string", "maxLength": 80 },
+        "birthDate": { "type": "string", "maxLength": 20 },
+        "religion": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 260 },
+        "fatherName": { "type": "string", "maxLength": 120 },
+        "motherName": { "type": "string", "maxLength": 120 },
+        "parentJob": { "type": "string", "maxLength": 100 },
+        "parentPhone": { "type": "string", "maxLength": 30 },
+        "programId": { "type": "string", "maxLength": 64 },
+        "classId": { "type": "string", "maxLength": 64 },
+        "phase": { "type": "string", "maxLength": 20 },
+        "entryYear": { "type": "string", "maxLength": 12 },
+        "status": { "type": "string", "enum": ["Aktif", "Lulus", "Pindah", "Keluar"] }
+      },
+      "required": ["id", "nis", "nisn", "fullName", "gender", "programId", "classId", "status"]
+    },
+    "GradeRecord": {
+      "title": "GradeRecord",
+      "description": "Nilai akademik peserta didik per semester dan mata pelajaran.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 64 },
+        "subjectId": { "type": "string", "maxLength": 64 },
+        "classId": { "type": "string", "maxLength": 64 },
+        "academicYearId": { "type": "string", "maxLength": 64 },
+        "formative": { "type": "number" },
+        "summative": { "type": "number" },
+        "assignments": { "type": "number" },
+        "practice": { "type": "number" },
+        "project": { "type": "number" },
+        "finalAssessment": { "type": "number" },
+        "finalScore": { "type": "number" },
+        "predicate": { "type": "string", "maxLength": 8 },
+        "competencyDescription": { "type": "string", "maxLength": 1000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentId", "subjectId", "academicYearId", "finalScore"]
+    },
+    "EmpowermentAssessment": {
+      "title": "EmpowermentAssessment",
+      "description": "Penilaian modul Pemberdayaan kesetaraan per siswa dan semester.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 64 },
+        "academicYearId": { "type": "string", "maxLength": 64 },
+        "activityName": { "type": "string", "maxLength": 140 },
+        "aspect": { "type": "string", "maxLength": 100 },
+        "scoreOrPredicate": { "type": "string", "maxLength": 40 },
+        "developmentDescription": { "type": "string", "maxLength": 600 },
+        "mentorTeacherId": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "studentId", "academicYearId", "activityName", "aspect", "scoreOrPredicate"]
+    },
+    "SkillsAssessment": {
+      "title": "SkillsAssessment",
+      "description": "Penilaian modul Keterampilan kesetaraan per siswa dan semester.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 64 },
+        "academicYearId": { "type": "string", "maxLength": 64 },
+        "skillName": { "type": "string", "maxLength": 140 },
+        "material": { "type": "string", "maxLength": 200 },
+        "practiceScore": { "type": "number" },
+        "projectScore": { "type": "number" },
+        "productNote": { "type": "string", "maxLength": 200 },
+        "predicate": { "type": "string", "maxLength": 30 },
+        "competencyDescription": { "type": "string", "maxLength": 600 }
+      },
+      "required": ["id", "studentId", "academicYearId", "skillName", "predicate"]
+    },
+    "CocurricularActivity": {
+      "title": "CocurricularActivity",
+      "description": "Kegiatan kokurikuler sesuai Permendikdasmen 13/2025.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 64 },
+        "academicYearId": { "type": "string", "maxLength": 64 },
+        "activityName": { "type": "string", "maxLength": 140 },
+        "themeOrObjective": { "type": "string", "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 600 },
+        "period": { "type": "string", "maxLength": 60 },
+        "outcome": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "studentId", "academicYearId", "activityName", "themeOrObjective"]
+    },
+    "ExtracurricularAssessment": {
+      "title": "ExtracurricularAssessment",
+      "description": "Penilaian ekstrakurikuler opsional.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 64 },
+        "academicYearId": { "type": "string", "maxLength": 64 },
+        "activityName": { "type": "string", "maxLength": 120 },
+        "predicate": { "type": "string", "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 400 }
+      },
+      "required": ["id", "studentId", "academicYearId", "activityName", "predicate"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Rekapitulasi kehadiran siswa (Sakit, Izin, Tanpa Keterangan) per semester.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 64 },
+        "classId": { "type": "string", "maxLength": 64 },
+        "academicYearId": { "type": "string", "maxLength": 64 },
+        "sickDays": { "type": "number" },
+        "excusedDays": { "type": "number" },
+        "unexcusedDays": { "type": "number" },
+        "monthlyBreakdown": { "type": "array" }
+      },
+      "required": ["id", "studentId", "academicYearId", "sickDays", "excusedDays", "unexcusedDays"]
+    },
+    "HomeroomNote": {
+      "title": "HomeroomNote",
+      "description": "Catatan wali kelas mengenai perkembangan, kedisiplinan, dan saran semester berikutnya.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 64 },
+        "academicYearId": { "type": "string", "maxLength": 64 },
+        "developmentSummary": { "type": "string", "maxLength": 800 },
+        "disciplineNote": { "type": "string", "maxLength": 400 },
+        "responsibilityNote": { "type": "string", "maxLength": 400 },
+        "strengths": { "type": "string", "maxLength": 400 },
+        "improvementsNeeded": { "type": "string", "maxLength": 400 },
+        "nextSemesterAdvice": { "type": "string", "maxLength": 400 },
+        "authorTeacherId": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "studentId", "academicYearId", "developmentSummary"]
+    },
+    "PromotionDecision": {
+      "title": "PromotionDecision",
+      "description": "Keputusan kenaikan kelas atau kelulusan semester genap dengan pengesahan kepala PKBM.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 64 },
+        "academicYearId": { "type": "string", "maxLength": 64 },
+        "recommendation": { "type": "string", "maxLength": 160 },
+        "decision": { "type": "string", "enum": ["Naik Kelas", "Belum Naik Kelas", "Lulus", "Keputusan Lembaga Lainnya"] },
+        "targetClassLabel": { "type": "string", "maxLength": 60 },
+        "approvedByPrincipal": { "type": "boolean" },
+        "approvedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentId", "academicYearId", "decision", "approvedByPrincipal"]
+    },
+    "ReportCard": {
+      "title": "ReportCard",
+      "description": "Status alur penerbitan dan snapshot final raport peserta didik.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 64 },
+        "classId": { "type": "string", "maxLength": 64 },
+        "programId": { "type": "string", "maxLength": 64 },
+        "academicYearId": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["draft", "sedang_diperiksa", "perlu_revisi", "disetujui", "final", "diarsipkan"] },
+        "locked": { "type": "boolean" },
+        "revisionNote": { "type": "string", "maxLength": 500 },
+        "snapshot": { "type": "object" },
+        "driveFileId": { "type": "string", "maxLength": 128 },
+        "driveWebViewLink": { "type": "string", "maxLength": 300 },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "studentId", "academicYearId", "status", "locked"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Catatan audit perubahan nilai, status raport, pembukaan kunci, dan arsip.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "action": { "type": "string", "maxLength": 120 },
+        "entityType": { "type": "string", "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "detail": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "action", "entityType", "entityId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna dan penetapan peran RBAC."
+    },
+    "/institution_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/InstitutionSettings" },
+      "description": "Identitas dan konfigurasi resmi PKBM Muzakki Kotabaru."
+    },
+    "/academic_years/{academicYearId}": {
+      "schema": { "$ref": "#/entities/AcademicYear" },
+      "description": "Daftar tahun pelajaran dan semester."
+    },
+    "/programs/{programId}": {
+      "schema": { "$ref": "#/entities/Program" },
+      "description": "Program kesetaraan Paket A, B, dan C."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/SchoolClass" },
+      "description": "Daftar kelas per program paket."
+    },
+    "/curriculum_settings/{curriculumId}": {
+      "schema": { "$ref": "#/entities/CurriculumSetting" },
+      "description": "Pengaturan kurikulum dan bobot penilaian per paket."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Mata pelajaran, CP, TP, dan urutan raport."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Data induk pendidik dan tutor."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Data induk peserta didik."
+    },
+    "/grades/{gradeId}": {
+      "schema": { "$ref": "#/entities/GradeRecord" },
+      "description": "Nilai mata pelajaran peserta didik per semester."
+    },
+    "/empowerment_assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/EmpowermentAssessment" },
+      "description": "Penilaian modul pemberdayaan."
+    },
+    "/skills_assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/SkillsAssessment" },
+      "description": "Penilaian modul keterampilan."
+    },
+    "/cocurricular_activities/{activityId}": {
+      "schema": { "$ref": "#/entities/CocurricularActivity" },
+      "description": "Penilaian kegiatan kokurikuler."
+    },
+    "/extracurricular_assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/ExtracurricularAssessment" },
+      "description": "Penilaian ekstrakurikuler opsional."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Rekap kehadiran peserta didik."
+    },
+    "/homeroom_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/HomeroomNote" },
+      "description": "Catatan wali kelas."
+    },
+    "/promotion_decisions/{decisionId}": {
+      "schema": { "$ref": "#/entities/PromotionDecision" },
+      "description": "Keputusan kenaikan kelas semester genap."
+    },
+    "/report_cards/{reportCardId}": {
+      "schema": { "$ref": "#/entities/ReportCard" },
+      "description": "Status penerbitan, penguncian, dan snapshot raport."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Jejak audit perubahan nilai dan pengesahan raport."
+    }
+  }
+}

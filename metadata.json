@@ -1,0 +1,6 @@
+{
+  "name": "SIAKAD & Raport Digital PKBM Muzakki Kotabaru",
+  "description": "Sistem Informasi Akademik dan Raport Digital PKBM Muzakki Kotabaru untuk pengelolaan pendidikan kesetaraan Paket A, Paket B, dan Paket C serta penerbitan raport PDF resmi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
