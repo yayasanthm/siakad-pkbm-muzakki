@@ -1,7 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   firebaseLogout,
+  formatFirebaseAuthError,
   getGoogleAccessToken,
   initFirebaseAuth,
   signInWithGoogleWorkspace,
@@ -58,6 +59,8 @@ interface AcademicContextValue {
   currentUser: UserProfile | null;
   googleAccessToken: string | null;
   isLoading: boolean;
+  authError: string | null;
+  clearAuthError: () => void;
   toasts: ToastMessage[];
   notify: (type: ToastMessage['type'], message: string) => void;
   dismissToast: (id: string) => void;
@@ -109,7 +112,11 @@ export const AcademicProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   });
   const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const activeAuthSyncUidRef = useRef<string | null>(null);
+
+  const clearAuthError = useCallback(() => setAuthError(null), []);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -134,62 +141,73 @@ export const AcademicProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, [authMode]);
 
+  const hydrateAuthenticatedUser = useCallback(
+    async (fbUser: User, token: string | null) => {
+      if (activeAuthSyncUidRef.current === fbUser.uid) {
+        return;
+      }
+      activeAuthSyncUidRef.current = fbUser.uid;
+      setIsLoading(true);
+      setAuthError(null);
+      try {
+        const profile = await ensureUserProfileInFirestore({
+          uid: fbUser.uid,
+          displayName: fbUser.displayName || fbUser.email || 'Pengguna Google',
+          email: fbUser.email || '',
+        });
+        const liveDataset = await loadFirestoreDataset();
+        setDataset(liveDataset);
+        setCurrentUser(profile);
+        setGoogleAccessToken(token ?? getGoogleAccessToken());
+        setAuthMode('firebase');
+        const activeAy =
+          liveDataset.academicYears.find((y) => y.status === 'aktif') ??
+          liveDataset.academicYears[0];
+        if (activeAy) setSelectedAcademicYearId(activeAy.id);
+      } catch (err) {
+        console.error(err);
+        const msg =
+          err instanceof Error
+            ? `Autentikasi Google berhasil, namun akses database gagal: ${err.message}`
+            : 'Gagal memuat data pengguna dari Firestore.';
+        setAuthError(msg);
+        notify('error', msg);
+      } finally {
+        activeAuthSyncUidRef.current = null;
+        setIsLoading(false);
+      }
+    },
+    [notify]
+  );
+
   // Listen to Firebase Auth state
   useEffect(() => {
     const unsub = initFirebaseAuth(
-      async (fbUser: User, token: string | null) => {
-        setIsLoading(true);
-        try {
-          const profile = await ensureUserProfileInFirestore({
-            uid: fbUser.uid,
-            displayName: fbUser.displayName || fbUser.email || 'Pengguna Google',
-            email: fbUser.email || '',
-          });
-          const liveDataset = await loadFirestoreDataset();
-          setDataset(liveDataset);
-          setCurrentUser(profile);
-          setGoogleAccessToken(token ?? getGoogleAccessToken());
-          setAuthMode('firebase');
-          const activeAy =
-            liveDataset.academicYears.find((y) => y.status === 'aktif') ??
-            liveDataset.academicYears[0];
-          if (activeAy) setSelectedAcademicYearId(activeAy.id);
-        } catch (err) {
-          console.error(err);
-          notify('error', 'Gagal memuat data dari Firestore. Beralih ke mode pratinjau lokal.');
-        } finally {
-          setIsLoading(false);
-        }
+      (fbUser: User, token: string | null) => {
+        void hydrateAuthenticatedUser(fbUser, token);
       },
       () => {
         setGoogleAccessToken(null);
       }
     );
     return () => unsub();
-  }, [notify]);
+  }, [hydrateAuthenticatedUser]);
 
   const loginWithGoogle = useCallback(async () => {
     setIsLoading(true);
+    setAuthError(null);
     try {
       const { user, accessToken } = await signInWithGoogleWorkspace();
-      setGoogleAccessToken(accessToken);
-      const profile = await ensureUserProfileInFirestore({
-        uid: user.uid,
-        displayName: user.displayName || user.email || 'Pengguna Google',
-        email: user.email || '',
-      });
-      const liveDataset = await loadFirestoreDataset();
-      setDataset(liveDataset);
-      setCurrentUser(profile);
-      setAuthMode('firebase');
-      notify('success', `Selamat datang, ${profile.displayName}.`);
+      await hydrateAuthenticatedUser(user, accessToken);
+      notify('success', `Selamat datang, ${user.displayName || user.email}.`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Autentikasi Google dibatalkan atau gagal.';
+      const msg = formatFirebaseAuthError(err);
+      setAuthError(msg);
       notify('error', msg);
     } finally {
       setIsLoading(false);
     }
-  }, [notify]);
+  }, [hydrateAuthenticatedUser, notify]);
 
   const enterPreviewMode = useCallback(
     (role: UserRole = 'admin') => {
@@ -322,6 +340,8 @@ export const AcademicProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         currentUser,
         googleAccessToken,
         isLoading,
+        authError,
+        clearAuthError,
         toasts,
         notify,
         dismissToast,

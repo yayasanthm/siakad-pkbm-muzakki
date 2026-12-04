@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   setDoc,
   writeBatch,
@@ -59,10 +60,10 @@ export async function ensureUserProfileInFirestore(params: {
 }): Promise<UserProfile> {
   const userPath = `users/${params.uid}`;
   try {
-    const existingSnap = await getDocs(collection(db, 'users'));
-    const found = existingSnap.docs.find((d) => d.id === params.uid);
-    if (found) {
-      return found.data() as UserProfile;
+    const userRef = doc(db, 'users', params.uid);
+    const existingSnap = await getDoc(userRef);
+    if (existingSnap.exists()) {
+      return existingSnap.data() as UserProfile;
     }
 
     const isBootstrap = params.email.toLowerCase() === 'yysnthm@gmail.com';
@@ -75,7 +76,7 @@ export async function ensureUserProfileInFirestore(params: {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    await setDoc(doc(db, 'users', params.uid), profile);
+    await setDoc(userRef, profile);
     return profile;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, userPath);
@@ -103,7 +104,6 @@ export async function loadFirestoreDataset(): Promise<AcademicDataset> {
     homeroomNotes,
     promotionDecisions,
     reportCards,
-    auditLogs,
   ] = await Promise.all([
     fetchCollection<AcademicDataset['institution']>('institution_settings'),
     fetchCollection<AcademicDataset['academicYears'][number]>('academic_years'),
@@ -122,11 +122,14 @@ export async function loadFirestoreDataset(): Promise<AcademicDataset> {
     fetchCollection<AcademicDataset['homeroomNotes'][number]>('homeroom_notes'),
     fetchCollection<AcademicDataset['promotionDecisions'][number]>('promotion_decisions'),
     fetchCollection<AcademicDataset['reportCards'][number]>('report_cards'),
-    fetchCollection<AcademicDataset['auditLogs'][number]>('audit_logs'),
   ]);
 
   if (instList.length === 0 && programs.length === 0) {
-    await seedFirestoreInitialData(seed);
+    try {
+      await seedFirestoreInitialData(seed);
+    } catch {
+      // Non-admin user signing in before admin initialized Firestore still receives fallback seed structure
+    }
     return seed;
   }
 
@@ -138,6 +141,13 @@ export async function loadFirestoreDataset(): Promise<AcademicDataset> {
     }
   } catch {
     // Non-admin roles only read their own user doc per security rules
+  }
+
+  let auditLogs: AcademicDataset['auditLogs'] = [];
+  try {
+    auditLogs = await fetchCollection<AcademicDataset['auditLogs'][number]>('audit_logs');
+  } catch {
+    // Non-admin/non-principal roles do not list audit_logs per security rules
   }
 
   return {

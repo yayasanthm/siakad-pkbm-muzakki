@@ -129,3 +129,32 @@ export async function firebaseLogout(): Promise<void> {
   cachedGoogleAccessToken = null;
   await signOut(auth);
 }
+
+export function formatFirebaseAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: string }).code ?? '')
+      : '';
+  const rawMessage = err instanceof Error ? err.message : String(err);
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  if (code === 'auth/unauthorized-domain' || rawMessage.includes('auth/unauthorized-domain')) {
+    return `Domain "${host}" belum terdaftar di Firebase Authentication. Tambahkan "${host}" di Firebase Console → Authentication → Settings → Authorized domains.`;
+  }
+  if (code === 'auth/popup-blocked' || rawMessage.includes('auth/popup-blocked')) {
+    return 'Pop-up login Google diblokir oleh browser. Izinkan pop-up untuk situs ini lalu coba lagi.';
+  }
+  if (
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request'
+  ) {
+    return 'Jendela masuk Google ditutup sebelum proses login selesai.';
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return 'Login Google belum diaktifkan di Firebase Console → Authentication → Sign-in method.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Gagal terhubung ke server autentikasi Google. Periksa koneksi internet Anda.';
+  }
+  return rawMessage || 'Autentikasi Google gagal. Silakan coba lagi.';
+}

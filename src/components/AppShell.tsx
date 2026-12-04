@@ -7,12 +7,10 @@ import {
   Building2,
   Calendar,
   CalendarCheck2,
-  CheckCircle2,
   ClipboardEdit,
   Cloud,
   Compass,
   FileText,
-  Info,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -27,7 +25,6 @@ import {
   Users,
   Wrench,
   X,
-  AlertCircle,
 } from 'lucide-react';
 import { useAcademic, type MenuId } from '../context/AcademicContext';
 import type { UserRole } from '../types/academic';
@@ -160,8 +157,6 @@ export const AppShell: React.FC = () => {
     currentUser,
     switchPreviewRole,
     logout,
-    toasts,
-    dismissToast,
   } = useAcademic();
 
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -429,44 +424,6 @@ export const AppShell: React.FC = () => {
           {renderActiveView()}
         </main>
       </div>
-
-      {/* Toast Notification Stack */}
-      {toasts.length > 0 && (
-        <div
-          aria-live="polite"
-          className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 no-print"
-        >
-          {toasts.map((toast) => (
-            <div
-              key={toast.id}
-              className={`flex items-start gap-2.5 p-3.5 rounded-xl border shadow-md bg-white text-sm ${
-                toast.type === 'error'
-                  ? 'border-red-200 text-red-900'
-                  : toast.type === 'success'
-                  ? 'border-emerald-200 text-emerald-950'
-                  : 'border-slate-200 text-slate-800'
-              }`}
-            >
-              {toast.type === 'error' ? (
-                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-              ) : toast.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-[#114B32] shrink-0 mt-0.5" />
-              ) : (
-                <Info className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
-              )}
-              <p className="flex-1 min-w-0 leading-snug [overflow-wrap:anywhere]">{toast.message}</p>
-              <button
-                type="button"
-                onClick={() => dismissToast(toast.id)}
-                aria-label="Tutup notifikasi"
-                className="text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 };

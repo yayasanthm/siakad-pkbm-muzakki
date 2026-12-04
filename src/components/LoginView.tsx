@@ -1,9 +1,10 @@
 import React from 'react';
-import { BookOpen, FileCheck2, ShieldCheck } from 'lucide-react';
+import { AlertCircle, BookOpen, FileCheck2, ShieldCheck } from 'lucide-react';
 import { useAcademic } from '../context/AcademicContext';
 
 export const LoginView: React.FC = () => {
-  const { dataset, loginWithGoogle, enterPreviewMode, isLoading } = useAcademic();
+  const { dataset, loginWithGoogle, enterPreviewMode, isLoading, authError, clearAuthError } =
+    useAcademic();
   const { institution } = dataset;
 
   return (
@@ -79,6 +80,27 @@ export const LoginView: React.FC = () => {
                 Gunakan akun Google resmi untuk sinkronisasi basis data dan arsip Google Drive, atau masuk melalui mode pratinjau lokal.
               </p>
             </div>
+
+            {authError && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-900 flex items-start gap-2.5"
+              >
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <div className="flex-1 space-y-1">
+                  <p className="font-semibold">Gagal Masuk dengan Google</p>
+                  <p className="leading-relaxed [overflow-wrap:anywhere]">{authError}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearAuthError}
+                  className="text-red-500 hover:text-red-800 font-semibold"
+                  aria-label="Tutup pesan galat"
+                >
+                  ×
+                </button>
+              </div>
+            )}
 
             <div className="space-y-3">
               <button
