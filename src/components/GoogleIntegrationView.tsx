@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  AlertCircle,
   CloudUpload,
   Download,
   FileSpreadsheet,
@@ -7,6 +8,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useAcademic } from '../context/AcademicContext';
+import { getGoogleAccessToken } from '../lib/firebase';
 import {
   createGoogleSpreadsheetWithRows,
   downloadDrivePdf,
@@ -28,10 +30,13 @@ export const GoogleIntegrationView: React.FC = () => {
     dataset,
     selectedAcademicYearId,
     googleAccessToken,
-    loginWithGoogle,
+    connectGoogleWorkspace,
+    authError,
+    clearAuthError,
     notify,
     updateDataset,
     persistRecord,
+    isLoading,
   } = useAcademic();
 
   const [folders, setFolders] = useState<DriveItem[]>([]);
@@ -45,30 +50,42 @@ export const GoogleIntegrationView: React.FC = () => {
     rows: string[][];
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null);
 
   const isConnected = Boolean(googleAccessToken);
 
-  const handleRefreshDrive = async () => {
-    if (!googleAccessToken) {
+  const handleRefreshDrive = async (tokenOverride?: string) => {
+    const token = tokenOverride ?? googleAccessToken ?? getGoogleAccessToken();
+    if (!token) {
       notify('error', 'Hubungkan akun Google terlebih dahulu.');
       return;
     }
     setBusy(true);
+    setWorkspaceError(null);
     try {
       const [fList, pList] = await Promise.all([
-        listDriveFolders(googleAccessToken),
-        listDrivePdfFiles(googleAccessToken, selectedFolderId || undefined),
+        listDriveFolders(token),
+        listDrivePdfFiles(token, selectedFolderId || undefined),
       ]);
       setFolders(fList);
       setDriveFiles(pList);
       notify('success', 'Daftar folder & arsip Google Drive diperbarui.');
     } catch (err) {
-      notify(
-        'error',
-        err instanceof Error ? err.message : 'Gagal mengakses Google Drive.'
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal mengakses Google Drive.';
+      setWorkspaceError(msg);
+      notify('error', msg);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleConnectGoogle = async () => {
+    setWorkspaceError(null);
+    clearAuthError();
+    const ok = await connectGoogleWorkspace();
+    const freshToken = getGoogleAccessToken();
+    if (ok && freshToken) {
+      await handleRefreshDrive(freshToken);
     }
   };
 
@@ -131,10 +148,9 @@ export const GoogleIntegrationView: React.FC = () => {
         `Struktur folder ARSIP RAPORT PKBM MUZAKKI dibuat & ${uploadedCount} PDF diarsipkan.`
       );
     } catch (err) {
-      notify(
-        'error',
-        err instanceof Error ? err.message : 'Gagal mengarsipkan raport ke Drive.'
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal mengarsipkan raport ke Drive.';
+      setWorkspaceError(msg);
+      notify('error', msg);
     } finally {
       setBusy(false);
     }
@@ -185,10 +201,9 @@ export const GoogleIntegrationView: React.FC = () => {
       );
       setSpreadsheetIdInput(created.spreadsheetId);
     } catch (err) {
-      notify(
-        'error',
-        err instanceof Error ? err.message : 'Gagal mengekspor ke Google Sheets.'
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal mengekspor ke Google Sheets.';
+      setWorkspaceError(msg);
+      notify('error', msg);
     } finally {
       setBusy(false);
     }
@@ -210,10 +225,9 @@ export const GoogleIntegrationView: React.FC = () => {
       });
       notify('success', `Berhasil membaca sheet "${data.activeSheetName}".`);
     } catch (err) {
-      notify(
-        'error',
-        err instanceof Error ? err.message : 'Gagal membaca Google Sheet.'
-      );
+      const msg = err instanceof Error ? err.message : 'Gagal membaca Google Sheet.';
+      setWorkspaceError(msg);
+      notify('error', msg);
     } finally {
       setBusy(false);
     }
@@ -233,12 +247,43 @@ export const GoogleIntegrationView: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => void loginWithGoogle()}
-          className="px-4 py-2 bg-[#114B32] hover:bg-[#0b3523] text-white text-xs font-semibold rounded-lg whitespace-nowrap"
+          disabled={isLoading || busy}
+          onClick={() => void handleConnectGoogle()}
+          className="px-4 py-2 bg-[#114B32] hover:bg-[#0b3523] text-white text-xs font-semibold rounded-lg whitespace-nowrap disabled:opacity-50"
         >
-          {isConnected ? 'Hubungkan Ulang Akun Google' : 'Hubungkan Akun Google'}
+          {isLoading
+            ? 'Menghubungkan...'
+            : isConnected
+            ? 'Hubungkan Ulang Akun Google'
+            : 'Hubungkan Akun Google'}
         </button>
       </div>
+
+      {(workspaceError || authError) && (
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900 flex items-start gap-2.5"
+        >
+          <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+          <div className="flex-1 space-y-1">
+            <p className="font-semibold">Kendala Koneksi Google Workspace</p>
+            <p className="leading-relaxed [overflow-wrap:anywhere]">
+              {workspaceError || authError}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setWorkspaceError(null);
+              clearAuthError();
+            }}
+            aria-label="Tutup pesan galat koneksi"
+            className="text-red-500 hover:text-red-800 font-semibold"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Status & Folder Structure Card */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

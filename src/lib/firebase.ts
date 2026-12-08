@@ -15,11 +15,19 @@ export const auth = getAuth(app);
 const databaseId = (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId;
 export const db = databaseId ? getFirestore(app, databaseId) : getFirestore(app);
 
-const provider = new GoogleAuthProvider();
-provider.addScope('https://www.googleapis.com/auth/drive.file');
-provider.addScope('https://www.googleapis.com/auth/drive.metadata.readonly');
-provider.addScope('https://www.googleapis.com/auth/spreadsheets');
-provider.setCustomParameters({ prompt: 'select_account' });
+function createWorkspaceProvider(forceConsent = false): GoogleAuthProvider {
+  const p = new GoogleAuthProvider();
+  p.addScope('https://www.googleapis.com/auth/drive.file');
+  p.addScope('https://www.googleapis.com/auth/drive.metadata.readonly');
+  p.addScope('https://www.googleapis.com/auth/spreadsheets');
+  p.setCustomParameters({
+    prompt: forceConsent ? 'consent select_account' : 'select_account',
+    include_granted_scopes: 'true',
+  });
+  return p;
+}
+
+const provider = createWorkspaceProvider(false);
 
 // Store Google OAuth access token strictly in memory (never localStorage/sessionStorage)
 let isSigningIn = false;
@@ -94,22 +102,26 @@ export function initFirebaseAuth(
   onSignedOut: () => void
 ) {
   return onAuthStateChanged(auth, (user) => {
+    if (isSigningIn) {
+      return;
+    }
     if (user) {
       onAuthenticated(user, cachedGoogleAccessToken);
-    } else if (!isSigningIn) {
+    } else {
       cachedGoogleAccessToken = null;
       onSignedOut();
     }
   });
 }
 
-export async function signInWithGoogleWorkspace(): Promise<{
+export async function signInWithGoogleWorkspace(forceConsent = false): Promise<{
   user: User;
   accessToken: string | null;
 }> {
   try {
     isSigningIn = true;
-    const result = await signInWithPopup(auth, provider);
+    const activeProvider = forceConsent ? createWorkspaceProvider(true) : provider;
+    const result = await signInWithPopup(auth, activeProvider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     cachedGoogleAccessToken = credential?.accessToken ?? null;
     return {

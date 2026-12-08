@@ -65,6 +65,7 @@ interface AcademicContextValue {
   notify: (type: ToastMessage['type'], message: string) => void;
   dismissToast: (id: string) => void;
   loginWithGoogle: () => Promise<void>;
+  connectGoogleWorkspace: () => Promise<boolean>;
   enterPreviewMode: (role?: UserRole) => void;
   switchPreviewRole: (role: UserRole) => void;
   logout: () => Promise<void>;
@@ -143,6 +144,10 @@ export const AcademicProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const hydrateAuthenticatedUser = useCallback(
     async (fbUser: User, token: string | null) => {
+      const effectiveToken = token ?? getGoogleAccessToken();
+      if (effectiveToken) {
+        setGoogleAccessToken(effectiveToken);
+      }
       if (activeAuthSyncUidRef.current === fbUser.uid) {
         return;
       }
@@ -158,7 +163,9 @@ export const AcademicProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         const liveDataset = await loadFirestoreDataset();
         setDataset(liveDataset);
         setCurrentUser(profile);
-        setGoogleAccessToken(token ?? getGoogleAccessToken());
+        if (effectiveToken) {
+          setGoogleAccessToken(effectiveToken);
+        }
         setAuthMode('firebase');
         const activeAy =
           liveDataset.academicYears.find((y) => y.status === 'aktif') ??
@@ -197,7 +204,7 @@ export const AcademicProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setIsLoading(true);
     setAuthError(null);
     try {
-      const { user, accessToken } = await signInWithGoogleWorkspace();
+      const { user, accessToken } = await signInWithGoogleWorkspace(false);
       await hydrateAuthenticatedUser(user, accessToken);
       notify('success', `Selamat datang, ${user.displayName || user.email}.`);
     } catch (err) {
@@ -208,6 +215,34 @@ export const AcademicProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setIsLoading(false);
     }
   }, [hydrateAuthenticatedUser, notify]);
+
+  const connectGoogleWorkspace = useCallback(async (): Promise<boolean> => {
+    setIsLoading(true);
+    setAuthError(null);
+    try {
+      const { user, accessToken } = await signInWithGoogleWorkspace(true);
+      if (!accessToken) {
+        const missingMsg =
+          'Token akses Google Drive & Sheets tidak diberikan. Pastikan Anda mencentang izin Google Drive dan Google Sheets pada jendela persetujuan Google.';
+        setAuthError(missingMsg);
+        notify('error', missingMsg);
+        return false;
+      }
+      setGoogleAccessToken(accessToken);
+      if (authMode === 'unauthenticated') {
+        await hydrateAuthenticatedUser(user, accessToken);
+      }
+      notify('success', `Akun Google (${user.email || user.displayName}) terhubung ke Drive & Sheets.`);
+      return true;
+    } catch (err) {
+      const msg = formatFirebaseAuthError(err);
+      setAuthError(msg);
+      notify('error', msg);
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
+  }, [authMode, hydrateAuthenticatedUser, notify]);
 
   const enterPreviewMode = useCallback(
     (role: UserRole = 'admin') => {
@@ -346,6 +381,7 @@ export const AcademicProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         notify,
         dismissToast,
         loginWithGoogle,
+        connectGoogleWorkspace,
         enterPreviewMode,
         switchPreviewRole,
         logout,

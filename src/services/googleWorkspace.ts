@@ -20,6 +20,21 @@ function authHeaders(accessToken: string, extra?: Record<string, string>) {
   };
 }
 
+async function extractGoogleApiError(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = (await res.json()) as {
+      error?: { message?: string; status?: string };
+    };
+    if (res.status === 401) {
+      return 'Token akses Google telah kedaluwarsa. Klik "Hubungkan Ulang Akun Google".';
+    }
+    const detail = body?.error?.message;
+    return detail ? `${fallback} (${res.status}: ${detail})` : `${fallback} (${res.status}).`;
+  } catch {
+    return `${fallback} (${res.status}).`;
+  }
+}
+
 export async function listDriveFolders(
   accessToken: string,
   parentId?: string
@@ -37,7 +52,7 @@ export async function listDriveFolders(
 
   const res = await fetch(url, { headers: authHeaders(accessToken) });
   if (!res.ok) {
-    throw new Error(`Gagal memuat folder Google Drive (${res.status}).`);
+    throw new Error(await extractGoogleApiError(res, 'Gagal memuat folder Google Drive'));
   }
   const data = (await res.json()) as { files?: DriveItem[] };
   return data.files ?? [];
@@ -57,7 +72,7 @@ export async function listDrivePdfFiles(
 
   const res = await fetch(url, { headers: authHeaders(accessToken) });
   if (!res.ok) {
-    throw new Error(`Gagal memuat daftar arsip PDF (${res.status}).`);
+    throw new Error(await extractGoogleApiError(res, 'Gagal memuat daftar arsip PDF'));
   }
   const data = (await res.json()) as { files?: DriveItem[] };
   return data.files ?? [];
@@ -192,7 +207,7 @@ export async function createGoogleSpreadsheetWithRows(
   });
 
   if (!createRes.ok) {
-    throw new Error(`Gagal membuat Google Spreadsheet (${createRes.status}).`);
+    throw new Error(await extractGoogleApiError(createRes, 'Gagal membuat Google Spreadsheet'));
   }
 
   const created = (await createRes.json()) as {
@@ -234,7 +249,7 @@ export async function readGoogleSheetTabMetadataAndRows(
     { headers: authHeaders(accessToken) }
   );
   if (!metaRes.ok) {
-    throw new Error(`Gagal membaca metadata Google Sheet (${metaRes.status}).`);
+    throw new Error(await extractGoogleApiError(metaRes, 'Gagal membaca metadata Google Sheet'));
   }
 
   const meta = (await metaRes.json()) as {
