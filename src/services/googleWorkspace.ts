@@ -189,6 +189,16 @@ export async function downloadDrivePdf(
   return await res.blob();
 }
 
+function formatA1Range(sheetTitle: string, cell = 'A1'): string {
+  const escaped = sheetTitle.replace(/'/g, "''");
+  return `'${escaped}'!${cell}`;
+}
+
+export interface BackupSheetTab {
+  title: string;
+  rows: Array<Array<string | number>>;
+}
+
 export async function createGoogleSpreadsheetWithRows(
   accessToken: string,
   params: {
@@ -215,7 +225,7 @@ export async function createGoogleSpreadsheetWithRows(
     spreadsheetUrl: string;
   };
 
-  const range = `${params.sheetTitle}!A1`;
+  const range = formatA1Range(params.sheetTitle, 'A1');
   const updateRes = await fetch(
     `${SHEETS_API}/${created.spreadsheetId}/values/${encodeURIComponent(
       range
@@ -228,10 +238,179 @@ export async function createGoogleSpreadsheetWithRows(
   );
 
   if (!updateRes.ok) {
-    throw new Error(`Spreadsheet dibuat, namun gagal mengisi data (${updateRes.status}).`);
+    throw new Error(await extractGoogleApiError(updateRes, 'Spreadsheet dibuat, namun gagal mengisi data'));
   }
 
   return created;
+}
+
+export async function createMultiSheetBackupSpreadsheet(
+  accessToken: string,
+  params: {
+    title: string;
+    sheets: BackupSheetTab[];
+    rootParentId?: string;
+  }
+): Promise<{ spreadsheetId: string; spreadsheetUrl: string; totalRows: number }> {
+  const createRes = await fetch(SHEETS_API, {
+    method: 'POST',
+    headers: authHeaders(accessToken, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      properties: { title: params.title },
+      sheets: params.sheets.map((s) => ({
+        properties: {
+          title: s.title,
+          gridProperties: { frozenRowCount: 1 },
+        },
+      })),
+    }),
+  });
+
+  if (!createRes.ok) {
+    throw new Error(
+      await extractGoogleApiError(createRes, 'Gagal membuat Spreadsheet backup otomatis')
+    );
+  }
+
+  const created = (await createRes.json()) as {
+    spreadsheetId: string;
+    spreadsheetUrl: string;
+  };
+
+  const batchRes = await fetch(
+    `${SHEETS_API}/${created.spreadsheetId}/values:batchUpdate`,
+    {
+      method: 'POST',
+      headers: authHeaders(accessToken, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        valueInputOption: 'USER_ENTERED',
+        data: params.sheets.map((s) => ({
+          range: formatA1Range(s.title, 'A1'),
+          values: s.rows,
+        })),
+      }),
+    }
+  );
+
+  if (!batchRes.ok) {
+    throw new Error(
+      await extractGoogleApiError(batchRes, 'Spreadsheet backup dibuat, namun gagal mengisi baris data')
+    );
+  }
+
+  // Optionally place inside "ARSIP RAPORT PKBM MUZAKKI / BACKUP DATA" folder in Google Drive
+  try {
+    const rootId = await findOrCreateFolder(
+      accessToken,
+      'ARSIP RAPORT PKBM MUZAKKI',
+      params.rootParentId
+    );
+    const backupFolderId = await findOrCreateFolder(accessToken, 'BACKUP DATA', rootId);
+    await fetch(
+      `${DRIVE_API}/files/${created.spreadsheetId}?addParents=${encodeURIComponent(backupFolderId)}&fields=id`,
+      {
+        method: 'PATCH',
+        headers: authHeaders(accessToken),
+      }
+    );
+  } catch {
+    // Tetap berhasil jika spreadsheet sudah terbuat meski pemindahan folder dilewati
+  }
+
+  const totalRows = params.sheets.reduce((sum, s) => sum + Math.max(0, s.rows.length - 1), 0);
+  return { ...created, totalRows };
+}
+
+export async function syncExistingBackupSpreadsheet(
+  accessToken: string,
+  params: {
+    spreadsheetId: string;
+    sheets: BackupSheetTab[];
+  }
+): Promise<{ spreadsheetId: string; spreadsheetUrl: string; totalRows: number }> {
+  const metaRes = await fetch(
+    `${SHEETS_API}/${params.spreadsheetId}?fields=spreadsheetUrl,sheets.properties.title`,
+    { headers: authHeaders(accessToken) }
+  );
+  if (!metaRes.ok) {
+    throw new Error(
+      await extractGoogleApiError(metaRes, 'Gagal memeriksa Spreadsheet backup yang dipilih')
+    );
+  }
+
+  const meta = (await metaRes.json()) as {
+    spreadsheetUrl: string;
+    sheets?: Array<{ properties: { title: string } }>;
+  };
+  const existingTitles = new Set((meta.sheets ?? []).map((s) => s.properties.title));
+  const missingTabs = params.sheets.filter((s) => !existingTitles.has(s.title));
+
+  if (missingTabs.length > 0) {
+    const addRes = await fetch(`${SHEETS_API}/${params.spreadsheetId}:batchUpdate`, {
+      method: 'POST',
+      headers: authHeaders(accessToken, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        requests: missingTabs.map((s) => ({
+          addSheet: {
+            properties: {
+              title: s.title,
+              gridProperties: { frozenRowCount: 1 },
+            },
+          },
+        })),
+      }),
+    });
+    if (!addRes.ok) {
+      throw new Error(
+        await extractGoogleApiError(addRes, 'Gagal menambahkan tab baru ke Spreadsheet backup')
+      );
+    }
+  }
+
+  const clearRes = await fetch(
+    `${SHEETS_API}/${params.spreadsheetId}/values:batchClear`,
+    {
+      method: 'POST',
+      headers: authHeaders(accessToken, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        ranges: params.sheets.map((s) => `'${s.title.replace(/'/g, "''")}'`),
+      }),
+    }
+  );
+  if (!clearRes.ok) {
+    throw new Error(
+      await extractGoogleApiError(clearRes, 'Gagal membersihkan isi lama Spreadsheet backup')
+    );
+  }
+
+  const batchRes = await fetch(
+    `${SHEETS_API}/${params.spreadsheetId}/values:batchUpdate`,
+    {
+      method: 'POST',
+      headers: authHeaders(accessToken, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        valueInputOption: 'USER_ENTERED',
+        data: params.sheets.map((s) => ({
+          range: formatA1Range(s.title, 'A1'),
+          values: s.rows,
+        })),
+      }),
+    }
+  );
+  if (!batchRes.ok) {
+    throw new Error(
+      await extractGoogleApiError(batchRes, 'Gagal memperbarui baris data ke Spreadsheet backup')
+    );
+  }
+
+  const totalRows = params.sheets.reduce((sum, s) => sum + Math.max(0, s.rows.length - 1), 0);
+  return {
+    spreadsheetId: params.spreadsheetId,
+    spreadsheetUrl:
+      meta.spreadsheetUrl ||
+      `https://docs.google.com/spreadsheets/d/${params.spreadsheetId}/edit`,
+    totalRows,
+  };
 }
 
 export async function readGoogleSheetTabMetadataAndRows(
@@ -273,11 +452,13 @@ export async function readGoogleSheetTabMetadataAndRows(
   }
 
   const valRes = await fetch(
-    `${SHEETS_API}/${spreadsheetId}/values/${encodeURIComponent(activeSheetName)}`,
+    `${SHEETS_API}/${spreadsheetId}/values/${encodeURIComponent(`'${activeSheetName.replace(/'/g, "''")}'`)}`,
     { headers: authHeaders(accessToken) }
   );
   if (!valRes.ok) {
-    throw new Error(`Gagal membaca isi sheet "${activeSheetName}" (${valRes.status}).`);
+    throw new Error(
+      await extractGoogleApiError(valRes, `Gagal membaca isi sheet "${activeSheetName}"`)
+    );
   }
 
   const valData = (await valRes.json()) as { values?: string[][] };
